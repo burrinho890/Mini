@@ -1,0 +1,234 @@
+-- LocalScript: Coloque em StarterPlayerScripts ou em um ScreenGui no StarterGui
+
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+
+-- Criação da GUI
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "VMasterScriptsGUI"
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 250, 0, 120)
+mainFrame.Position = UDim2.new(0.5, -125, 0, 20)
+mainFrame.AnchorPoint = Vector2.new(0.5, 0)
+mainFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+mainFrame.BorderSizePixel = 2
+mainFrame.BorderColor3 = Color3.fromRGB(60, 60, 60)
+mainFrame.BackgroundTransparency = 0.1
+
+-- Sombreamento
+local uiCorner = Instance.new("UICorner")
+uiCorner.CornerRadius = UDim.new(0, 8)
+uiCorner.Parent = mainFrame
+
+local uiStroke = Instance.new("UIStroke")
+uiStroke.Color = Color3.fromRGB(80, 80, 80)
+uiStroke.Thickness = 2
+uiStroke.Parent = mainFrame
+
+-- Título
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Name = "Title"
+titleLabel.Size = UDim2.new(1, 0, 0, 40)
+titleLabel.Position = UDim2.new(0, 0, 0, 0)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "VMasterScripts Tutoriais"
+titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleLabel.TextScaled = true
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.Parent = mainFrame
+
+-- Linha divisória
+local divider = Instance.new("Frame")
+divider.Name = "Divider"
+divider.Size = UDim2.new(0.9, 0, 0, 2)
+divider.Position = UDim2.new(0.05, 0, 0, 40)
+divider.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+divider.BorderSizePixel = 0
+divider.Parent = mainFrame
+
+-- Botão ON/OFF
+local toggleButton = Instance.new("TextButton")
+toggleButton.Name = "ToggleButton"
+toggleButton.Size = UDim2.new(0.6, 0, 0, 40)
+toggleButton.Position = UDim2.new(0.2, 0, 0, 55)
+toggleButton.BackgroundColor3 = Color3.fromRGB(220, 60, 60) -- Vermelho inicial (OFF)
+toggleButton.Text = "OFF"
+toggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleButton.TextScaled = true
+toggleButton.Font = Enum.Font.GothamBold
+toggleButton.Parent = mainFrame
+
+local buttonCorner = Instance.new("UICorner")
+buttonCorner.CornerRadius = UDim.new(0, 6)
+buttonCorner.Parent = toggleButton
+
+local buttonStroke = Instance.new("UIStroke")
+buttonStroke.Color = Color3.fromRGB(150, 150, 150)
+buttonStroke.Thickness = 1.5
+buttonStroke.Parent = toggleButton
+
+-- Variáveis de estado
+local isActive = false
+local teleportLoop = nil
+local teleportDelay = 2 -- Tempo entre teleportes
+
+-- Função para procurar e configurar ProximityPrompt
+local function setupProximityPrompt(part)
+    if not part then return nil end
+    
+    -- Procurar por ProximityPrompts existentes
+    local existingPrompt = part:FindFirstChildWhichIsA("ProximityPrompt")
+    
+    if existingPrompt then
+        existingPrompt.HoldDuration = 0
+        existingPrompt.MaxActivationDistance = 9999
+        return existingPrompt
+    end
+    
+    -- Criar novo ProximityPrompt se não existir
+    local newPrompt = Instance.new("ProximityPrompt")
+    newPrompt.HoldDuration = 0
+    newPrompt.MaxActivationDistance = 9999
+    newPrompt.ActionText = "Interact"
+    newPrompt.ObjectText = "Target"
+    newPrompt.Parent = part
+    
+    return newPrompt
+end
+
+-- Função para ativar o ProximityPrompt
+local function activateProximityPrompt(prompt)
+    if prompt and prompt:IsA("ProximityPrompt") then
+        fireproximityprompt(prompt)
+    end
+end
+
+-- Função para teleportar o jogador
+local function teleportPlayer()
+    local character = player.Character
+    if not character then return end
+    
+    local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+    if not humanoidRootPart then return end
+    
+    -- Verificar se o caminho do mapa existe
+    local mapFolder = workspace:FindFirstChild("MapaGeral")
+    if not mapFolder then 
+        warn("MapaGeral não encontrado no Workspace")
+        return
+    end
+    
+    local gasPlace = mapFolder:FindFirstChild("GasPlace")
+    if not gasPlace then 
+        warn("GasPlace não encontrado em MapaGeral")
+        return
+    end
+    
+    local fourthChild = gasPlace:GetChildren()[4]
+    if not fourthChild then 
+        warn("Quarto filho de GasPlace não encontrado")
+        return
+    end
+    
+    -- Verificar se é uma Part ou Model
+    local targetPart = nil
+    if fourthChild:IsA("Model") then
+        targetPart = fourthChild:FindFirstChildWhichIsA("BasePart")
+    elseif fourthChild:IsA("BasePart") then
+        targetPart = fourthChild
+    end
+    
+    if not targetPart then
+        warn("Nenhuma Part encontrada no quarto filho")
+        return
+    end
+    
+    -- Teleportar jogador
+    humanoidRootPart.CFrame = targetPart.CFrame + Vector3.new(0, 3, 0)
+    
+    -- Configurar e ativar ProximityPrompt
+    local prompt = setupProximityPrompt(targetPart)
+    if prompt then
+        activateProximityPrompt(prompt)
+    end
+    
+    return true
+end
+
+-- Função para iniciar o loop de teleporte
+local function startTeleportLoop()
+    if teleportLoop then
+        teleportLoop:Disconnect()
+    end
+    
+    teleportLoop = game:GetService("RunService").Heartbeat:Connect(function()
+        -- Verificar se é hora de teleportar
+        teleportPlayer()
+        -- Esperar o tempo definido
+        wait(teleportDelay)
+    end)
+end
+
+-- Função para parar o loop de teleporte
+local function stopTeleportLoop()
+    if teleportLoop then
+        teleportLoop:Disconnect()
+        teleportLoop = nil
+    end
+end
+
+-- Função para alternar o estado ON/OFF
+local function toggleScript()
+    isActive = not isActive
+    
+    if isActive then
+        -- Modo ON
+        toggleButton.BackgroundColor3 = Color3.fromRGB(60, 220, 60) -- Verde
+        toggleButton.Text = "ON"
+        startTeleportLoop()
+    else
+        -- Modo OFF
+        toggleButton.BackgroundColor3 = Color3.fromRGB(220, 60, 60) -- Vermelho
+        toggleButton.Text = "OFF"
+        stopTeleportLoop()
+    end
+end
+
+-- Conectar evento de clique do botão
+toggleButton.MouseButton1Click:Connect(toggleScript)
+
+-- Efeito visual no hover do botão
+toggleButton.MouseEnter:Connect(function()
+    if isActive then
+        toggleButton.BackgroundColor3 = Color3.fromRGB(80, 240, 80)
+    else
+        toggleButton.BackgroundColor3 = Color3.fromRGB(240, 80, 80)
+    end
+end)
+
+toggleButton.MouseLeave:Connect(function()
+    if isActive then
+        toggleButton.BackgroundColor3 = Color3.fromRGB(60, 220, 60)
+    else
+        toggleButton.BackgroundColor3 = Color3.fromRGB(220, 60, 60)
+    end
+end)
+
+-- Lidar com respawn do personagem
+player.CharacterAdded:Connect(function(newCharacter)
+    character = newCharacter
+    -- Se o script estiver ativo, continue funcionando
+    if isActive then
+        wait(1) -- Esperar o personagem carregar
+        teleportPlayer()
+    end
+end)
+
+-- Atualizar a referência do personagem se ele mudar
+character = player.Character or player.CharacterAdded:Wait()
+
+print("VMasterScripts Tutoriais GUI carregada com sucesso!")
